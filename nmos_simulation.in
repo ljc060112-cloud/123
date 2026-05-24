@@ -87,7 +87,7 @@ doping arsenic gauss conc=1e20 peak=0.00 char=0.05 \
 save outf=nmos_structure.str
 
 # 查看掺杂分布 (可选)
-tonyplot nmos_structure.str -set nmos_struct.set
+tonyplot nmos_structure.str
 
 # ############################################################################
 #  任务二: 电学特性仿真
@@ -325,13 +325,11 @@ tonyplot -overlay \
     nmos_iv_vgs1p5.log \
     nmos_iv_vgs2p0.log \
     nmos_iv_vgs2p5.log \
-    nmos_iv_vgs3p0.log \
-    -set nmos_output.set
+    nmos_iv_vgs3p0.log
 
 # --- 转移特性曲线 (Id-Vgs, 线性区+饱和区对比) ---
 tonyplot -overlay \
     nmos_transfer_lin.log \
-    nmos_transfer_sat.log \
-    -set nmos_transfer.set
+    nmos_transfer_sat.log
 
 quit
