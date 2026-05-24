@@ -224,79 +224,41 @@ solve name=gate vgate=0.0 vstep=0.02 vfinal=3.0
 # ----------------------------------------------------------------------------
 #  2.6.1 阈值电压 Vth (线性区外推法)
 #  ------------------------------------------------------------------
-#  方法: 最大跨导外推法 (Maximum gm method)
-#  条件: Vds = 0.1V (线性区)
-#  步骤:
-#    1. 在 Id-Vgs 曲线上找到 gm = dId/dVgs 的最大值点
-#    2. 在该点作切线: Id = gm_max * (Vgs - Vgs0)
-#    3. Vth = Vgs(gm_max) - Vds/2 - Id(gm_max)/gm_max
-#  其中 Vds/2 = 0.05V (因为 Vds = 0.1V)
+#  方法: 最大跨导外推法 (maxslope + xintercept)
+#  xintercept(maxslope(curve(...))) 返回最大斜率切线与X轴交点
+#  Vth = nvt - Vds/2 (Vds=0.1V, Vds/2=0.05V)
 #
 extract init infile="nmos_transfer_lin.log"
-
-# --------------------------------------------------
-# 步骤1: 提取峰值跨导 gm_peak = max(dId/dVgs)
-#   deriv(curve(v."gate", i."drain")) 计算 dId/dVgs 曲线, max() 取其峰值
-# --------------------------------------------------
-extract name="gm_peak" \
-        max(deriv(curve(v."gate", i."drain")))
-
-# --------------------------------------------------
-# 步骤2: 提取 gm 峰值对应的 Vgs
-#   在 gm-Vgs 曲线上找到 y=gm_peak 对应的 x 值
-# --------------------------------------------------
-extract name="vgs_at_gmpeak" \
-        x.val from curve(v."gate", deriv(curve(v."gate", i."drain"))) \
-        where y.val=$"gm_peak"
-
-# --------------------------------------------------
-# 步骤3: 提取 gm 峰值对应的 Id
-# --------------------------------------------------
-extract name="id_at_gmpeak" \
-        y.val from curve(v."gate", i."drain") \
-        where x.val=$"vgs_at_gmpeak"
-
-# --------------------------------------------------
-# 步骤4: 线性外推法计算 Vth
-#   Vth = Vgs(gm_max) - Vds/2 - Id(gm_max)/gm_max
-#   (Vds = 0.1V, 故 Vds/2 = 0.05V)
-# --------------------------------------------------
-extract name="Vth" \
-        ($"vgs_at_gmpeak" - 0.05 - \
-         ($"id_at_gmpeak" / $"gm_peak"))
+extract name="nvt" xintercept(maxslope(curve(v."gate", i."drain")))
+extract name="Vth" ($"nvt" - 0.05)
 
 # ----------------------------------------------------------------------------
 #  2.6.2 饱和漏电流 Idsat (Vgs = Vds = 3V)
 #  ------------------------------------------------------------------
 extract init infile="nmos_iv_vgs3p0.log"
-extract name="Idsat" \
-        y.val from curve(v."drain", i."drain") \
-        where x.val=3.0
+extract name="Idsat" y.val from curve(v."drain", i."drain") where x.val=3.0
 
 # ----------------------------------------------------------------------------
 #  2.6.3 亚阈值摆幅 SS (Subthreshold Swing)
 #  ------------------------------------------------------------------
-#  SS = dVgs / d(log10 Id) 最小值
-#  使用 maxslope 在 log10(|Id|)-Vgs 曲线上提取最大斜率, 取倒数
+#  SS = dVgs / d(log10 Id) 最小值 (亚阈值区)
+#  Id 单位为 A, 需确保绝对值 > 0 再取 log10
 #  单位: V/dec
-# --------------------------------------------------
+#
 extract init infile="nmos_transfer_lin.log"
-extract name="SS" \
-        (1.0 / maxslope(curve(v."gate", log10(abs(i."drain")))))
+extract name="SS" (1.0 / max(deriv(curve(v."gate", log10(abs(i."drain"))))))
 
 # ----------------------------------------------------------------------------
 #  2.6.4 跨导 gm (饱和区, Vds=3.0V)
 #  ------------------------------------------------------------------
 extract init infile="nmos_transfer_sat.log"
-extract name="gm_max" \
-        max(deriv(curve(v."gate", i."drain")))
+extract name="gm_max" max(deriv(curve(v."gate", i."drain")))
 
 # ----------------------------------------------------------------------------
 #  2.6.5 导通电阻 Ron (线性区, Vgs=3V, Vds=0.1V)
 #  ------------------------------------------------------------------
 extract init infile="nmos_transfer_lin.log"
-extract name="Ron" \
-        (0.1 / y.val from curve(v."gate", i."drain") where x.val=3.0)
+extract name="Ron" (0.1 / y.val from curve(v."gate", i."drain") where x.val=3.0)
 
 # ============================================================================
 #  2.7 结果汇总输出
@@ -318,18 +280,9 @@ system echo ""
 # ============================================================================
 
 # --- 输出特性曲线族 (Id-Vds, 7条Vgs曲线叠加) ---
-tonyplot -overlay \
-    nmos_iv_vgs0.log   \
-    nmos_iv_vgs0p5.log \
-    nmos_iv_vgs1p0.log \
-    nmos_iv_vgs1p5.log \
-    nmos_iv_vgs2p0.log \
-    nmos_iv_vgs2p5.log \
-    nmos_iv_vgs3p0.log
+tonyplot -overlay nmos_iv_vgs0.log nmos_iv_vgs0p5.log nmos_iv_vgs1p0.log nmos_iv_vgs1p5.log nmos_iv_vgs2p0.log nmos_iv_vgs2p5.log nmos_iv_vgs3p0.log
 
 # --- 转移特性曲线 (Id-Vgs, 线性区+饱和区对比) ---
-tonyplot -overlay \
-    nmos_transfer_lin.log \
-    nmos_transfer_sat.log
+tonyplot -overlay nmos_transfer_lin.log nmos_transfer_sat.log
 
 quit
